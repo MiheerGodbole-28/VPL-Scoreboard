@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Cricket Tournament Scores</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: linear-gradient(135deg, #2d7a00, #005571);
+      margin: 0;
+      padding: 20px;
+      color: #333;
+    }
+    h1, h2 {
+      text-align: center;
+      color: #222;
+    }
+    .section {
+      background: #fff;
+      border-radius: 8px;
+      padding: 15px;
+      margin: 20px auto;
+      max-width: 900px;
+      box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+    }
+    input, button, select {
+      margin: 5px;
+      padding: 8px;
+      border-radius: 4px;
+      border: 1px solid #ccc;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 10px;
+    }
+    th, td {
+      border: 1px solid #ddd;
+      padding: 8px;
+      text-align: center;
+    }
+    th {
+      background: #30cbff;
+      color: #fff;
+    }
+    .teams-display {
+      display: flex;
+      justify-content: space-around;
+      margin-top: 15px;
+    }
+    .team-box {
+      width: 45%;
+      background: #fafafa;
+      border: 1px solid #ddd;
+      border-radius: 6px;
+      padding: 10px;
+    }
+    .team-box h3 {
+      text-align: center;
+      margin-top: 0;
+    }
+    .player-list li {
+      font-family: "Verdana";
+      font-size: 16px;
+      color: #333;
+    }
+  </style>
+</head>
+<body>
+  <h1>🏏 Cricket Tournament Tracker</h1>
+
+  <!-- Login Section -->
+  <div class="section" id="loginDiv">
+    <h2>Login</h2>
+    <input type="email" id="email" placeholder="Email"><br>
+    <input type="password" id="password" placeholder="Password"><br>
+    <button onclick="login()">Login</button>
+    <button onclick="signup()">Sign Up</button>
+  </div>
+
+  <!-- App Section (hidden until login) -->
+  <div class="section" id="appDiv" style="display:none;">
+    <h2>Add Teams & Players</h2>
+    <input id="teamName" placeholder="Team Name">
+    <input id="playerName" placeholder="Player Name">
+    <button onclick="addTeam()">Add Team</button>
+    <button onclick="addPlayer()">Add Player</button>
+    <div id="teamsList"></div>
+    <button onclick="logout()">Logout</button>
+  </div>
+
+  <div class="section">
+    <h2>Set Current Match</h2>
+    <select id="battingTeam"></select>
+    <select id="bowlingTeam"></select>
+    <button onclick="setMatch()">Set Match</button>
+    <div class="teams-display">
+      <div class="team-box">
+        <h3>Batting Team</h3>
+        <ul id="battingList"></ul>
+      </div>
+      <div class="team-box">
+        <h3>Bowling Team</h3>
+        <ul id="bowlingList"></ul>
+      </div>
+    </div>
+  </div>
+
+  <div class="section">
+    <h2>Record Scores</h2>
+    <h3>Batting</h3>
+    <select id="batsman1"></select>
+    <input id="runs1" type="number" placeholder="Runs for Batsman 1"><br>
+    <select id="batsman2"></select>
+    <input id="runs2" type="number" placeholder="Runs for Batsman 2"><br>
+    <p>On Strike: <span id="onStrike"></span></p>
+    <button onclick="switchStrike()">Switch Strike</button>
+    <button onclick="addBattingRuns()">Add Runs</button>
+
+    <h3>Bowling</h3>
+    <select id="bowler"></select>
+    <input id="bowlerRuns" type="number" placeholder="Runs Conceded">
+    <input id="bowlerWickets" type="number" placeholder="Wickets Taken">
+    <button onclick="addBowlingStats()">Update Bowler Stats</button>
+  </div>
+
+  <div class="section">
+    <h2>Match Summary</h2>
+    <p id="matchSummary"></p>
+  </div>
+
+  <div class="section">
+    <h2>Player Stats</h2>
+    <table id="statsTable">
+      <tr><th>Player</th><th>Team</th><th>Runs</th><th>Wickets</th></tr>
+    </table>
+  </div>
+
+  <div class="section">
+    <h2>Best Performers</h2>
+    <p id="bestBatsman"></p>
+    <p id="bestBowler"></p>
+  </div>
+
+  <!-- All scripts confined here -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/9.6.10/firebase-app.js";
+    import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/9.6.10/firebase-auth.js";
+    import { getFirestore, collection, doc, setDoc, updateDoc, increment, onSnapshot } from "https://www.gstatic.com/firebasejs/9.6.10/firebase-firestore.js";
+
+    // Firebase config (replace with your own project config)
+    const firebaseConfig = {
+    apiKey: "AIzaSyAtxGy1OathV74xTUwulJcFxelfZCtXqq8",
+    authDomain: "vpl-scoreboard.firebaseapp.com",
+    projectId: "vpl-scoreboard",
+    storageBucket: "vpl-scoreboard.firebasestorage.app",
+    messagingSenderId: "906901715138",
+    appId: "1:906901715138:web:f4ebbde389226fc61b235b",
+    measurementId: "G-50C5TG99E6"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getFirestore(app);
+
+    // Force logout on page load (Option A)
+    signOut(auth);
+
+    // Auth state listener
+    onAuthStateChanged(auth, user => {
+      if (user) {
+        document.getElementById("loginDiv").style.display = "none";
+        document.getElementById("appDiv").style.display = "block";
+      } else {
+        document.getElementById("loginDiv").style.display = "block";
+        document.getElementById("appDiv").style.display = "none";
+      }
+    });
+
+    // Expose functions globally
+    window.signup = function() {
+      const email = document.getElementById("email").value;
+      const password = document.getElementById("password").value;
+      createUserWithEmailAndPassword(auth, email, password)
+        .then(() => alert("Account created!"))
+        .catch(err => alert(err.message));
+    };
+
+    window.login = function() {
+      const email = document.getElementById("email").value;
+      const password = document.getElementById("password").value;
+      signInWithEmailAndPassword(auth, email, password)
+        .then(() => alert("Logged in!"))
+        .catch(err => alert(err.message));
+    };
+
+    window.logout = function() {
+      signOut(auth).then(() => alert("Logged out!"));
+    };
+
+    // Add Team
+    window.addTeam = async function() {
+      const teamName = document.getElementById("teamName").value.trim();
+      if (teamName) {
+        await setDoc(doc(db, "teams", teamName), { name: teamName });
+        alert("Team added!");
+      }
+    };
+
+    // Add Player
+    window.addPlayer = async function() {
+      const playerName = document.getElementById("playerName").value.trim();
+      const teamName = document.getElementById("teamName").value.trim();
+      if (playerName && teamName) {
+        await setDoc(doc(db, "players", playerName), {
+          name: playerName,
+          team: teamName,
+          runs: 0,
+          wickets: 0
+        });
+        alert("Player added!");
+      }
+    };
+
+    // Switch Strike
+    let strike = null;
+    window.switchStrike = function() {
+      const batsman1 = document.getElementById("batsman1").value;
+      const batsman2 = document.getElementById("batsman2").value;
+      if (!strike) strike = batsman1;
+      else strike = (strike === batsman1) ? batsman2 : batsman1;
+      document.getElementById("onStrike").innerText = strike;
+    };
+
+        // Add Batting Runs
+    window.addBattingRuns = async function() {
+      const batsman1 = document.getElementById("batsman1").value;
+      const batsman2 = document.getElementById("batsman2").value;
+      const runs1 = parseInt(document.getElementById("runs1").value) || 0;
+      const runs2 = parseInt(document.getElementById("runs2").value) || 0;
+
+      if (batsman1) await updateDoc(doc(db, "players", batsman1), { runs: increment(runs1) });
+      if (batsman2) await updateDoc(doc(db, "players", batsman2), { runs: increment(runs2) });
+
+      alert("Runs updated!");
+    };
+
+    // Add Bowling Stats
+    window.addBowlingStats = async function() {
+      const bowler = document.getElementById("bowler").value;
+      const runs = parseInt(document.getElementById("bowlerRuns").value) || 0;
+      const wickets = parseInt(document.getElementById("bowlerWickets").value) || 0;
+
+      if (bowler) {
+        await updateDoc(doc(db, "players", bowler), {
+          runs: increment(runs),
+          wickets: increment(wickets)
+        });
+        alert("Bowler stats updated!");
+      }
+    };
+
+    // Listen for Teams (real-time)
+    onSnapshot(collection(db, "teams"), snapshot => {
+      let html = "";
+      snapshot.forEach(docSnap => {
+        html += `<h3>${docSnap.id}</h3><ol class="player-list"></ol>`;
+      });
+      document.getElementById("teamsList").innerHTML = html;
+
+      // Update selectors
+      const battingSel = document.getElementById("battingTeam");
+      const bowlingSel = document.getElementById("bowlingTeam");
+      battingSel.innerHTML = "";
+      bowlingSel.innerHTML = "";
+      snapshot.forEach(docSnap => {
+        battingSel.innerHTML += `<option value="${docSnap.id}">${docSnap.id}</option>`;
+        bowlingSel.innerHTML += `<option value="${docSnap.id}">${docSnap.id}</option>`;
+      });
+    });
+
+    // Listen for Players (real-time stats table)
+    onSnapshot(collection(db, "players"), snapshot => {
+      const table = document.getElementById("statsTable");
+      table.innerHTML = '<tr><th>Player</th><th>Team</th><th>Runs</th><th>Wickets</th></tr>';
+      let bestBatsman = null, bestBowler = null;
+
+      const batsman1Sel = document.getElementById("batsman1");
+      const batsman2Sel = document.getElementById("batsman2");
+      const bowlerSel = document.getElementById("bowler");
+      batsman1Sel.innerHTML = "";
+      batsman2Sel.innerHTML = "";
+      bowlerSel.innerHTML = "";
+
+      snapshot.forEach(docSnap => {
+        const data = docSnap.data();
+        table.innerHTML += `<tr><td>${data.name}</td><td>${data.team}</td><td>${data.runs}</td><td>${data.wickets}</td></tr>`;
+
+        batsman1Sel.innerHTML += `<option value="${data.name}">${data.name} (${data.team})</option>`;
+        batsman2Sel.innerHTML += `<option value="${data.name}">${data.name} (${data.team})</option>`;
+        bowlerSel.innerHTML += `<option value="${data.name}">${data.name} (${data.team})</option>`;
+
+        if (!bestBatsman || data.runs > bestBatsman.runs) bestBatsman = data;
+        if (!bestBowler || data.wickets > bestBowler.wickets) bestBowler = data;
+      });
+
+      document.getElementById("bestBatsman").innerText = bestBatsman ? `🏆 Best Batsman: ${bestBatsman.name} (${bestBatsman.runs} runs)` : "";
+      document.getElementById("bestBowler").innerText = bestBowler ? `🏆 Best Bowler: ${bestBowler.name} (${bestBowler.wickets} wickets)` : "";
+    });
+
+    // Set Match
+    window.setMatch = function() {
+      const batting = document.getElementById("battingTeam").value;
+      const bowling = document.getElementById("bowlingTeam").value;
+      if (batting && bowling && batting !== bowling) {
+        document.getElementById("battingList").innerHTML = "";
+        document.getElementById("bowlingList").innerHTML = "";
+        // Players will be filled automatically by Firestore listeners
+        document.getElementById("matchSummary").innerText = `Match set: ${batting} vs ${bowling}`;
+      }
+    };
+  </script>
+</body>
+</html>
